@@ -15,26 +15,42 @@ install(DIRECTORY include/skyline DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/skyline)
 install(TARGETS skyline EXPORT skylineTargets)
 
-set(module_export "")
+set(package_dir ${CMAKE_INSTALL_LIBDIR}/cmake/skyline)
+install(EXPORT skylineTargets NAMESPACE skyline:: DESTINATION ${package_dir})
+include(CMakePackageConfigHelpers)
+configure_package_config_file(cmake/skylineConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/skylineConfig.cmake" INSTALL_DESTINATION ${package_dir}
+    NO_SET_AND_CHECK_MACRO)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/skylineConfig.cmake" DESTINATION ${package_dir})
+
 if(SKYLINE_BUILD_MODULE)
     if(CMAKE_VERSION VERSION_LESS 3.28)
         message(FATAL_ERROR "SKYLINE_BUILD_MODULE requires CMake 3.28 or newer")
     endif()
+    include(cmake/ModuleReuse.cmake)
+    if(NOT DEFINED CMAKE_CXX_EXTENSIONS)
+        set(CMAKE_CXX_EXTENSIONS OFF)
+    endif()
     add_library(skyline_module STATIC)
     target_compile_features(skyline_module PUBLIC cxx_std_20)
     add_library(skyline::module ALIAS skyline_module)
-    set_target_properties(skyline_module PROPERTIES EXPORT_NAME module)
+    set_target_properties(skyline_module PROPERTIES EXPORT_NAME module_binary)
     target_include_directories(skyline_module PUBLIC ${skyline_includes})
     target_sources(skyline_module PUBLIC FILE_SET CXX_MODULES
         BASE_DIRS src FILES src/skyline.cppm)
-    install(TARGETS skyline_module EXPORT skylineTargets
+    # Keep the installed Clang interface usable after the source tree is gone.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        target_compile_options(skyline_module PRIVATE -Xclang=-fmodules-embed-all-files)
+    endif()
+    module_reuse_install(skyline_module)
+    install(TARGETS skyline_module EXPORT skylineModuleTargets
         FILE_SET CXX_MODULES DESTINATION ${CMAKE_INSTALL_DATADIR}/skyline/modules
+        CXX_MODULES_BMI DESTINATION ${CMAKE_INSTALL_LIBDIR}/skyline/bmi
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
-    set(module_export CXX_MODULES_DIRECTORY cxx-modules)
+    install(EXPORT skylineModuleTargets NAMESPACE skyline:: CXX_MODULES_DIRECTORY cxx-modules
+        DESTINATION ${package_dir})
+    install(FILES cmake/ModuleReuse.cmake DESTINATION ${package_dir})
 endif()
-
-install(EXPORT skylineTargets NAMESPACE skyline:: FILE skylineConfig.cmake
-    ${module_export} DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/skyline)
 
 if(PROJECT_IS_TOP_LEVEL)
     include(CTest)

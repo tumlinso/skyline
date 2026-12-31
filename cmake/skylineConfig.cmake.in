@@ -1,0 +1,11 @@
+@PACKAGE_INIT@
+include("${CMAKE_CURRENT_LIST_DIR}/skylineTargets.cmake")
+if("module" IN_LIST skyline_FIND_COMPONENTS AND
+   @SKYLINE_BUILD_MODULE@ AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.28)
+    include("${CMAKE_CURRENT_LIST_DIR}/skylineModuleTargets.cmake")
+    include("${CMAKE_CURRENT_LIST_DIR}/ModuleReuse.cmake")
+    module_reuse_import(skyline::module FROM skyline::module_binary
+        INTERFACE_ONLY MODE "${skyline_MODULE_MODE}")
+    set(skyline_module_FOUND TRUE)
+endif()
+check_required_components(skyline)

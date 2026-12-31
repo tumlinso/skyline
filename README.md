@@ -65,9 +65,25 @@ ctest --test-dir build --output-on-failure
 cmake --install build --prefix "$PWD/build/site"
 ```
 
-For `import skyline;`, configure with `-DSKYLINE_BUILD_MODULE=ON` and
-link `skyline::module`. This requires CMake 3.28 or newer and a toolchain
-with module scanning, such as Ninja with Clang 18 and clang-scan-deps.
-See the [module example](tests/import.cc).
+## Optional C++20 module
 
-[Apache License 2.0](LICENSE).
+For `import skyline;`, configure the library with `-DSKYLINE_BUILD_MODULE=ON`.
+Use CMake 3.28 or newer, Ninja, Clang 18 and matching clang-scan-deps.
+After installation, request the module in your application.
+
+```cmake
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_EXTENSIONS OFF)
+find_package(skyline CONFIG REQUIRED COMPONENTS module)
+target_link_libraries(app PRIVATE skyline::module)
+```
+
+The package includes [cmake-module-reuse v0.1.0](https://github.com/tumlinso/cmake-module-reuse/tree/v0.1.0).
+Matching Clang builds use the installed compiled interface. Otherwise
+the application builds the interface once and shares it across targets.
+The [two-consumer test](tests/installed/CMakeLists.txt) exercises this
+with the [import example](tests/import.cc). Set `skyline_MODULE_MODE` to
+`REQUIRE_PREBUILT` or `REBUILD` before discovery to test either path.
+
+[Apache License 2.0](LICENSE). The [CMake helper](cmake/ModuleReuse.cmake)
+includes its MIT license.
